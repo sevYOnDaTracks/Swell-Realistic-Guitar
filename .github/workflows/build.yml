@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  VERSION: 1.0.0
+  VERSION: 1.1.0
 
 jobs:
   build:
@@ -45,6 +45,20 @@ jobs:
           lipo -archs "build/SwellGuitar_artefacts/Release/VST3/Swell Realistic guitar.vst3/Contents/MacOS/Swell Realistic guitar"
           bash packaging/macos.sh build/SwellGuitar_artefacts/Release "$PWD/installers/Swell-Realistic-Guitar-$VERSION-macOS.pkg"
 
+      - name: Check static MSVC runtime (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          if (-not $dumpbin) { throw "dumpbin introuvable" }
+          foreach ($bin in @('build/SwellGuitar_artefacts/Release/VST3/Swell Realistic guitar.vst3/Contents/x86_64-win/Swell Realistic guitar.vst3', 'build/SwellGuitar_artefacts/Release/Standalone/Swell Realistic guitar.exe')) {
+            if (!(Test-Path -LiteralPath $bin)) { throw "Binaire manquant : $bin" }
+            $deps = & $dumpbin.FullName /dependents $bin | Out-String
+            Write-Host $deps
+            if ($deps -match '(?i)vcruntime|msvcp|api-ms-win-crt') { throw "Dependance au runtime Visual C++ dans $bin" }
+          }
+
       - name: Package and test installer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -60,7 +74,7 @@ jobs:
           if ($install.ExitCode -ne 0) { throw "Installer returned $($install.ExitCode)" }
           $name = 'Swell Realistic guitar'
           $vst = "$env:CommonProgramFiles\VST3\$name.vst3\Contents\x86_64-win\$name.vst3"
-          foreach ($file in @("$env:ProgramFiles\Swell\Realistic Guitar\README.txt", "$env:ProgramFiles\Swell\Realistic Guitar\Uninstall.exe", $vst)) {
+          foreach ($file in @("$env:ProgramFiles\Swell\Realistic Guitar\$name.exe", "$env:ProgramFiles\Swell\Realistic Guitar\README.txt", "$env:ProgramFiles\Swell\Realistic Guitar\Uninstall.exe", $vst)) {
             if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file" }
           }
           Write-Host "Verified x64 VST3, README and uninstaller."

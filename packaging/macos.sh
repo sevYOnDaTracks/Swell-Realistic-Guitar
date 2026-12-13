@@ -4,27 +4,27 @@ set -euo pipefail
 release=$(cd "$1" && pwd)
 out="$2"
 here=$(cd "$(dirname "$0")" && pwd)
-version=1.0.0
+version=1.1.0
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 product='Swell Realistic guitar'
 root="$stage/root"
 mkdir -p "$root/Library/Audio/Plug-Ins/VST3" "$root/Library/Application Support/Swell/Realistic Guitar" "$stage/resources"
-# VST3 always; AU and the standalone app when they were built.
-targets=("VST3/$product.vst3:Library/Audio/Plug-Ins/VST3" "AU/$product.component:Library/Audio/Plug-Ins/Components" "Standalone/$product.app:Applications")
-for t in "${targets[@]}"; do
-    src="$release/${t%%:*}"; dir="$root/${t#*:}"
-    [[ -e "$src" ]] || { [[ "$t" == VST3* ]] && { echo "Missing $src"; exit 1; }; continue; }
-    mkdir -p "$dir"; destination="$dir/$(basename "$src")"
-    ditto --norsrc --noextattr "$src" "$destination"
-    find "$destination" -name '._*' -delete
-    if [[ -n "${APP_IDENTITY:-}" ]]; then
-        codesign --force --deep --options runtime --timestamp --sign "$APP_IDENTITY" "$destination"
-    else
-        codesign --force --deep --sign - "$destination"
-    fi
-    codesign --verify --strict "$destination"
-done
+while IFS='|' read -r source folder extension; do
+    mkdir -p "$root/$folder"
+    destination="$root/$folder/$product.$extension"
+    ditto --norsrc --noextattr "$release/$source/$product.$extension" "$destination"
+if [[ -n "${APP_IDENTITY:-}" ]]; then
+    codesign --force --options runtime --timestamp --sign "$APP_IDENTITY" "$destination"
+else
+    codesign --force --sign - "$destination"
+fi
+codesign --verify --strict "$destination"
+done <<'BUNDLES'
+VST3|Library/Audio/Plug-Ins/VST3|vst3
+AU|Library/Audio/Plug-Ins/Components|component
+Standalone|Applications|app
+BUNDLES
 install -m 644 "$here/README.txt" "$root/Library/Application Support/Swell/Realistic Guitar/README.txt"
 cp "$here/README.txt" "$stage/resources/README.txt"
 xattr -cr "$root" 2>/dev/null || true

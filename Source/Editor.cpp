@@ -1,5 +1,6 @@
 #include "Processor.h"
 #include <BinaryData.h>
+#include "SwellLang.h"
 namespace guitar {
 using namespace juce;
 namespace {
@@ -150,7 +151,10 @@ const std::array<Preset,9> presets {{
 }};
 const char* effects[]={"ampOn","eqOn","compOn","chorusOn","echoOn","roomOn"};
 const char* macroIds[]={"attack","release","tone","width","echo","room","output"};
-const char* macroLabels[]={"Attaque","Relâchement","Brillance","Largeur","Delay","Réverb","Sortie"};
+StringArray macroLabels(){
+    return swell::tr({{"Attack","Attaque","Ataque"},{"Release","Relâchement","Release"},{"Brightness","Brillance","Brillo"},{"Width","Largeur","Anchura"},
+                      {"Delay","Delay","Delay"},{"Reverb","Réverb","Reverb"},{"Output","Sortie","Salida"}});
+}
 class Editor final:public AudioProcessorEditor,private Timer{
     using SA=AudioProcessorValueTreeState::SliderAttachment;
     using CA=AudioProcessorValueTreeState::ComboBoxAttachment;
@@ -160,32 +164,39 @@ public:
         setLookAndFeel(&skin);setOpaque(true);
         atlas=ImageCache::getFromMemory(BinaryData::studio_jpg,BinaryData::studio_jpgSize);
         logo=ImageCache::getFromMemory(BinaryData::swell_mark_png,BinaryData::swell_mark_pngSize);
-        const char* names[]={"Acier acoustique","Classique nylon","Double bobinage","Simple bobinage"};
-        for(int i=0;i<4;++i){modelsUI[i]=cell(models[i]+"|"+u(names[i]),Cell::library);modelsUI[i]->onClick=[this,i]{set("model",(float)i);};}
+        const auto names=swell::tr({{"Acoustic steel","Acier acoustique","Acero acústico"},{"Classical nylon","Classique nylon","Clásica nailon"},
+                                    {"Humbucker","Double bobinage","Doble bobina"},{"Single coil","Simple bobinage","Bobina simple"}});
+        for(int i=0;i<4;++i){modelsUI[i]=cell(models[i]+"|"+names[i],Cell::library);modelsUI[i]->onClick=[this,i]{set("model",(float)i);};}
         for(int i=0;i<9;++i){artsUI[i]=cell(arts[i],Cell::articulation);artsUI[i]->onClick=[this,i]{set("art",(float)i);};}
-        const char* fxLabels[]={"Amp","EQ","Comp","Chorus","Delay","Réverb"};
+        const auto fxLabels=swell::tr({{"Amp","Amp","Amp"},{"EQ","EQ","EQ"},{"Comp","Comp","Comp"},{"Chorus","Chorus","Chorus"},
+                                       {"Delay","Delay","Delay"},{"Reverb","Réverb","Reverb"}});
         for(int i=0;i<6;++i){
-            fxUI[i]=cell(u(fxLabels[i]),Cell::fx,i);fxUI[i]->setClickingTogglesState(true);
+            fxUI[i]=cell(fxLabels[i],Cell::fx,i);fxUI[i]->setClickingTogglesState(true);
             toggles[i]=std::make_unique<BA>(proc.params,effects[i],*fxUI[i]);
         }
         for(int i=0;i<7;++i){
             auto& s=knobs[i];s.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);s.setTextBoxStyle(Slider::NoTextBox,false,0,0);
             s.setRotaryParameters(MathConstants<float>::pi*1.21f,MathConstants<float>::pi*2.79f,true);
             s.onDragStart=[this,i]{if(i==2)set("eqOn",1);if(i==4)set("echoOn",1);if(i==5)set("roomOn",1);};
-            s.setTooltip(u(macroLabels[i])+u("  ·  ")+proc.params.getParameter(macroIds[i])->getName(60));addAndMakeVisible(s);knobAttachments[i]=std::make_unique<SA>(proc.params,macroIds[i],s);
+            s.setTooltip(macroLabels()[i]+u("  ·  ")+proc.params.getParameter(macroIds[i])->getName(60));addAndMakeVisible(s);knobAttachments[i]=std::make_unique<SA>(proc.params,macroIds[i],s);
         }
         preset.setColour(ComboBox::backgroundColourId,Colours::transparentBlack);preset.setColour(ComboBox::outlineColourId,Colours::transparentBlack);
         addAndMakeVisible(preset);for(int i=0;i<(int)presets.size();++i)preset.addItem(presets[i].name,i+1);
-        preset.setTooltip(u("Choisir un préréglage"));preset.onChange=[this]{if(preset.getSelectedId()>0)usePreset(preset.getSelectedId()-1);};
-        back=cell("Précédent",Cell::arrow,-1);next=cell("Suivant",Cell::arrow,1);back->setTooltip(u("Préréglage précédent"));next->setTooltip(u("Préréglage suivant"));
+        preset.setTooltip(swell::tr("Choose a preset","Choisir un préréglage","Elegir un preset"));preset.onChange=[this]{if(preset.getSelectedId()>0)usePreset(preset.getSelectedId()-1);};
+        back=cell(swell::tr("Previous","Précédent","Anterior"),Cell::arrow,-1);next=cell(swell::tr("Next","Suivant","Siguiente"),Cell::arrow,1);
+        back->setTooltip(swell::tr("Previous preset","Préréglage précédent","Preset anterior"));next->setTooltip(swell::tr("Next preset","Préréglage suivant","Preset siguiente"));
         back->onClick=[this]{usePreset((current+8)%9);};next->onClick=[this]{usePreset((current+1)%9);};
-        folder=cell("Bibliothèque",Cell::icon,6);folder->setTooltip(u("Choisir le dossier des échantillons"));folder->onClick=[this]{chooseLibrary();};
-        view=cell("Clavier / Manche",Cell::icon,7);view->setTooltip(u("Alterner clavier et manche jouables"));view->onClick=[this]{showBoard=!showBoard;resized();repaint();};
-        handNoise=cell(u("Bruits de main"),Cell::small);handNoise->setClickingTogglesState(true);handNoise->setTooltip(u("Bruits de doigts : changement de position et relâchement des cordes"));handNoiseAttach=std::make_unique<BA>(proc.params,"handNoise",*handNoise);
+        folder=cell(swell::tr("Library","Bibliothèque","Biblioteca"),Cell::icon,6);
+        folder->setTooltip(swell::tr("Choose the samples folder","Choisir le dossier des échantillons","Elegir la carpeta de samples"));folder->onClick=[this]{chooseLibrary();};
+        view=cell(swell::tr("Keyboard / Neck","Clavier / Manche","Teclado / Mástil"),Cell::icon,7);
+        view->setTooltip(swell::tr("Switch between playable keyboard and neck","Alterner clavier et manche jouables","Alternar entre teclado y mástil tocables"));view->onClick=[this]{showBoard=!showBoard;resized();repaint();};
+        handNoise=cell(swell::tr("Hand noises","Bruits de main","Ruidos de mano"),Cell::small);handNoise->setClickingTogglesState(true);
+        handNoise->setTooltip(swell::tr("Finger noises: position shifts and string releases","Bruits de doigts : changement de position et relâchement des cordes",
+                                        "Ruidos de dedos: cambios de posición y liberación de cuerdas"));handNoiseAttach=std::make_unique<BA>(proc.params,"handNoise",*handNoise);
         modeButton=cell("Strum",Cell::small);modeButton->setClickingTogglesState(true);modeButton->onClick=[this]{set("mode",modeButton->getToggleState()?1.f:0.f);};
-        addAndMakeVisible(stroke);stroke.addItemList({"Down","Up","Alternate"},1);strokeAttach=std::make_unique<CA>(proc.params,"stroke",stroke);
+        addAndMakeVisible(stroke);stroke.addItemList(strokeNames(),1);strokeAttach=std::make_unique<CA>(proc.params,"stroke",stroke);
         addAndMakeVisible(spread);spread.setSliderStyle(Slider::LinearHorizontal);spread.setTextBoxStyle(Slider::NoTextBox,false,0,0);
-        spread.setTooltip(u("Espacement entre deux cordes"));spreadAttach=std::make_unique<SA>(proc.params,"spread",spread);
+        spread.setTooltip(swell::tr("Spacing between two strings","Espacement entre deux cordes","Espaciado entre dos cuerdas"));spreadAttach=std::make_unique<SA>(proc.params,"spread",spread);
         addAndMakeVisible(licenceBadge);licenceBadge.setFontHeight(11.f);
         addAndMakeVisible(keys);addChildComponent(board);addAndMakeVisible(pitch);addAndMakeVisible(mod);
         wheels[0]=std::make_unique<SA>(proc.params,"wheel",pitch);wheels[1]=std::make_unique<SA>(proc.params,"mod",mod);
@@ -208,24 +219,27 @@ public:
         auto mark=display(22.f,true);mark.setExtraKerningFactor(.12f);g.setFont(mark);g.setColour(ink);
         g.drawText("SWELL",68,12,120,38,Justification::centredLeft);float a=GlyphArrangement::getStringWidth(mark,"SWELL");
         g.setFont(display(15.f,false));g.setColour(gold);g.drawText("Realistic guitar",(int)(68+a+12),14,220,38,Justification::centredLeft);
-        smallCaps(g,u("GUITARES ACOUSTIQUES & ÉLECTRIQUES"),{25,54,319,18},muted);
+        smallCaps(g,swell::tr("ACOUSTIC & ELECTRIC GUITARS","GUITARES ACOUSTIQUES & ÉLECTRIQUES","GUITARRAS ACÚSTICAS Y ELÉCTRICAS"),{25,54,319,18},muted);
         panel(g,{412,15,291,37},17);
         bool ready=proc.loaded.load()==proc.selection();g.setColour(proc.failed?Colour(0xffde8d71):ready?gold:muted);
         g.fillEllipse(818,30,5,5);
-        String state=proc.failed?u("Dossier à choisir"):ready?(proc.missing.load()?u("Banque incomplète"):u("Banque prête")):("Chargement "+String(proc.progress.load())+" %");
+        String state=proc.failed?swell::tr("Choose a folder","Dossier à choisir","Elige una carpeta")
+                   :ready?(proc.missing.load()?swell::tr("Incomplete bank","Banque incomplète","Banco incompleto"):swell::tr("Bank ready","Banque prête","Banco listo"))
+                   :(swell::tr("Loading ","Chargement ","Cargando ")+String(proc.progress.load())+" %");
         word(g,state,{831,19,111,27},12,muted);
         g.setColour(Colour(0xee151413));g.fillRoundedRectangle(12,88,171,171,7);g.setColour(rule.withAlpha(.65f));g.drawRoundedRectangle(12.5f,88.5f,170,170,7,1);
-        glyph(g,6,24,99,.85f,muted);smallCaps(g,u("BIBLIOTHÈQUE"),{50,96,126,22},ink);g.setColour(rule);g.drawHorizontalLine(123,23,171);
+        glyph(g,6,24,99,.85f,muted);smallCaps(g,swell::tr("LIBRARY","BIBLIOTHÈQUE","BIBLIOTECA"),{50,96,126,22},ink);g.setColour(rule);g.drawHorizontalLine(123,23,171);
         for(int i=0;i<7;++i){
-            int x=203+i*118;word(g,u(macroLabels[i]),{x,299,105,20},13,ink,false,Justification::centred);
+            int x=203+i*118;word(g,macroLabels()[i],{x,299,105,20},13,ink,false,Justification::centred);
             float v=param(macroIds[i]);String val=String(v,(i==6||i==0)?1:0)+(i<2?" ms":i==6?" dB":" %");
             word(g,val,{x,318,105,16},11,muted,false,Justification::centred);
         }
-        section(g,{15,348,296,125},8,"Articulations");section(g,{321,348,431,125},3,u("Chaîne d’effets"));
-        section(g,{762,348,263,125},9,"Performance");
+        section(g,{15,348,296,125},8,swell::tr("Articulations","Articulations","Articulaciones"));
+        section(g,{321,348,431,125},3,swell::tr("Effects chain","Chaîne d’effets","Cadena de efectos"));
+        section(g,{762,348,263,125},9,swell::tr("Performance","Performance","Interpretación"));
         for(int i=0;i<5;++i){float x=396.f+i*68;g.setColour(amber.withAlpha(.65f));line(g,x,410,x+3,413);line(g,x+3,413,x,416);}
-        word(g,u("Jeu en accords"),{776,382,121,23},13,ink);
-        word(g,u("Sens du coup"),{776,412,104,21},12,muted);word(g,u("Espacement"),{776,440,93,19},12,muted);
+        word(g,swell::tr("Chord playing","Jeu en accords","Modo acordes"),{776,382,121,23},13,ink);
+        word(g,swell::tr("Stroke","Sens du coup","Dirección"),{776,412,104,21},12,muted);word(g,swell::tr("Spacing","Espacement","Espaciado"),{776,440,93,19},12,muted);
         word(g,String(param("spread"),1)+" ms",{956,440,57,19},11,gold,false,Justification::centredRight);
         g.setColour(rule);g.drawHorizontalLine(483,16,1024);
         word(g,"Pitch",{15,534,31,16},10.5f,muted,false,Justification::centred);word(g,"Mod",{51,534,31,16},10.5f,muted,false,Justification::centred);
@@ -261,7 +275,7 @@ private:
         for(int j=0;j<6;++j)set(effects[j],(float)((p.fx>>j)&1));timerCallback();
     }
     void chooseLibrary(){
-        chooser=std::make_unique<FileChooser>(u("Dossier contenant AG, NG, LP et TC"),File(proc.getLibrary()),"");
+        chooser=std::make_unique<FileChooser>(swell::tr("Folder containing AG, NG, LP and TC","Dossier contenant AG, NG, LP et TC","Carpeta que contiene AG, NG, LP y TC"),File(proc.getLibrary()),"");
         chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,[safe=Component::SafePointer<Editor>(this)](const FileChooser& fc){if(safe && fc.getResult().isDirectory())safe->proc.setLibrary(fc.getResult());});
     }
     void timerCallback()override{
@@ -278,7 +292,7 @@ private:
               && std::abs(p.spread-param("spread"))<.06f && std::abs(p.release-param("release"))<.6f && std::abs(p.attack-param("attack"))<.06f) match=i;
         }
         if(match>=0){current=match;preset.setSelectedId(match+1,dontSendNotification);}
-        else{preset.setText(models[selected/2]+u(" · Réglage libre"),dontSendNotification);}
+        else{preset.setText(models[selected/2]+swell::tr(" · Custom"," · Réglage libre"," · Personalizado"),dontSendNotification);}
         if(showBoard)board.repaint();repaint();
     }
     Processor& proc;Skin skin;Image atlas,logo;Fretboard board;Keys keys;Wheel pitch,mod;
