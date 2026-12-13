@@ -27,7 +27,7 @@ Standalone|Applications|app
 BUNDLES
 install -m 644 "$here/README.txt" "$root/Library/Application Support/Swell/Realistic Guitar/README.txt"
 cp "$here/README.txt" "$stage/resources/README.txt"
-xattr -cr "$root"
+xattr -cr "$root" 2>/dev/null || true
 export COPYFILE_DISABLE=1
 pkgbuild --analyze --root "$root" "$stage/components.plist"
 /usr/bin/python3 - "$stage/components.plist" <<'PY'
