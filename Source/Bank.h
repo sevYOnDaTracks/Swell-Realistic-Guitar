@@ -5,6 +5,7 @@
 #include <functional>
 #include <thread>
 #include <vector>
+#include "SwellLang.h"
 
 namespace guitar {
 inline constexpr int tuning[] {40,45,50,55,59,64};
@@ -13,6 +14,8 @@ inline constexpr int slots = 40, pageFrames = 8192, artCount = 11;
 inline constexpr int scratchArt = 10, scratchNote = 64;
 inline const juce::StringArray models {"AG","NG","LP","TC"};
 inline const juce::StringArray arts {"Sustain","Palm mute","Harmonics","Hammer-on","Pull-off","Slide","Vibrato","Gliss up","Gliss down"};
+// Sens du coup (choix "stroke") : seul le texte affiché est traduit, la valeur reste l'index.
+inline juce::StringArray strokeNames(){return swell::tr({{"Down","Bas","Abajo"},{"Up","Haut","Arriba"},{"Alternate","Alterné","Alterno"}});}
 struct Take {
     juce::File file;
     juce::AudioBuffer<float> attack;

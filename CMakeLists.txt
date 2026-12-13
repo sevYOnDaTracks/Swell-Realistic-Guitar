@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
-project(SwellRealisticGuitar VERSION 1.0.2 LANGUAGES C CXX)
+# Windows: static Visual C++ runtime (no VCRUNTIME140.dll dependency) for every target and dependency.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+project(SwellRealisticGuitar VERSION 1.1.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(JUCE_DIR "" CACHE PATH "JUCE source directory")
@@ -37,6 +39,9 @@ juce_add_binary_data(GuitarArt SOURCES Assets/studio.jpg Assets/swell_mark.png
 target_link_libraries(SwellGuitar PRIVATE GuitarArt)
 target_sources(SwellGuitar PRIVATE Source/Bank.cpp Source/Processor.cpp Source/Editor.cpp Source/Licence/SwellLicence.cpp)
 target_compile_definitions(SwellGuitar PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+if(MSVC)
+    target_compile_options(SwellGuitar PRIVATE /utf-8)
+endif()
 target_link_libraries(SwellGuitar PRIVATE monocypher juce::juce_cryptography juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
 
 option(SWELL_TESTS "Build the local audio and editor check" OFF)

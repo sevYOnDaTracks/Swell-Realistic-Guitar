@@ -1,4 +1,5 @@
 #include "Processor.h"
+#include "SwellLang.h"
 #include <chrono>
 #include <cmath>
 namespace guitar {
@@ -6,25 +7,28 @@ using namespace juce;
 using ID=ParameterID;
 AudioProcessorValueTreeState::ParameterLayout Processor::layout() {
     AudioProcessorValueTreeState::ParameterLayout p;
-    auto choice=[&](const char* id,const char* label,const StringArray& items){p.add(std::make_unique<AudioParameterChoice>(ID{id,1},label,items,0));};
-    auto control=[&](const char* id,const char* label,float lo,float hi,float step,float skew,float def){
+    auto choice=[&](const char* id,const String& label,const StringArray& items){p.add(std::make_unique<AudioParameterChoice>(ID{id,1},label,items,0));};
+    auto control=[&](const char* id,const String& label,float lo,float hi,float step,float skew,float def){
         p.add(std::make_unique<AudioParameterFloat>(ID{id,1},label,NormalisableRange<float>(lo,hi,step,skew),def));};
-    p.add(std::make_unique<AudioParameterChoice>(ID{"model",1},"Guitar",models,2)); choice("mode","Play mode",{"Pick","Strum"});
-    choice("art","Articulation",arts); choice("stroke","Stroke",{"Down","Up","Alternate"});
-    control("spread","Strum spacing (ms)",1,45,.1f,1,12);
-    control("tone","Tone (%)",0,100,.1f,1,84);
-    control("release","Release (ms)",15,900,1,.55f,120);
-    control("output","Output (dB)",-36,6,.1f,1,-7);
-    control("attack","Attack (ms)",1,180,.1f,.45f,2);
-    control("width","Stereo width (%)",0,160,1,1,100);
-    control("room","Reverb mix (%)",0,75,.1f,1,16);
-    control("echo","Delay mix (%)",0,65,.1f,1,16);
-    control("wheel","Pitch wheel",-2,2,.01f,1,0);
-    control("mod","Modulation (%)",0,100,1,1,0);
+    p.add(std::make_unique<AudioParameterChoice>(ID{"model",1},swell::tr("Guitar","Guitare","Guitarra"),models,2));
+    choice("mode",swell::tr("Play mode","Mode de jeu","Modo de toque"),{"Pick","Strum"});
+    choice("art",swell::tr("Articulation","Articulation","Articulación"),arts);
+    choice("stroke",swell::tr("Stroke","Sens du coup","Dirección"),strokeNames());
+    control("spread",swell::tr("Strum spacing (ms)","Espacement du strum (ms)","Espaciado del rasgueo (ms)"),1,45,.1f,1,12);
+    control("tone",swell::tr("Tone (%)","Brillance (%)","Brillo (%)"),0,100,.1f,1,84);
+    control("release",swell::tr("Release (ms)","Relâchement (ms)","Release (ms)"),15,900,1,.55f,120);
+    control("output",swell::tr("Output (dB)","Sortie (dB)","Salida (dB)"),-36,6,.1f,1,-7);
+    control("attack",swell::tr("Attack (ms)","Attaque (ms)","Ataque (ms)"),1,180,.1f,.45f,2);
+    control("width",swell::tr("Stereo width (%)","Largeur stéréo (%)","Anchura estéreo (%)"),0,160,1,1,100);
+    control("room",swell::tr("Reverb mix (%)","Dosage réverb (%)","Mezcla de reverb (%)"),0,75,.1f,1,16);
+    control("echo",swell::tr("Delay mix (%)","Dosage delay (%)","Mezcla de delay (%)"),0,65,.1f,1,16);
+    control("wheel",swell::tr("Pitch wheel","Molette de pitch","Rueda de pitch"),-2,2,.01f,1,0);
+    control("mod",swell::tr("Modulation (%)","Modulation (%)","Modulación (%)"),0,100,1,1,0);
     const char* fxIds[]={"ampOn","eqOn","compOn","chorusOn","echoOn","roomOn"};
-    const char* fxNames[]={"Amp","EQ","Compressor","Chorus","Delay","Reverb"};
+    const auto fxNames=swell::tr({{"Amp","Ampli","Ampli"},{"EQ","EQ","EQ"},{"Compressor","Compresseur","Compresor"},{"Chorus","Chorus","Chorus"},
+                                  {"Delay","Delay","Delay"},{"Reverb","Réverb","Reverb"}});
     for(int i=0;i<6;++i)p.add(std::make_unique<AudioParameterBool>(ID{fxIds[i],1},fxNames[i],i==1));
-    p.add(std::make_unique<AudioParameterBool>(ID{"handNoise",1},"Hand noises",true));
+    p.add(std::make_unique<AudioParameterBool>(ID{"handNoise",1},swell::tr("Hand noises","Bruits de main","Ruidos de mano"),true));
     return p;
 }
 Processor::Processor():AudioProcessor(BusesProperties().withOutput("Output",AudioChannelSet::stereo(),true)),
