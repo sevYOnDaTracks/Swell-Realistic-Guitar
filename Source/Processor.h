@@ -94,7 +94,7 @@ private:
     std::unique_ptr<Bank> bank;
     juce::SpinLock bankLock;
     mutable juce::CriticalSection pathLock;
-    juce::String root="/Volumes/SSD/Swell Guitar";
+    juce::String root;
     std::atomic<unsigned> pathRevision {0}, readyRevision {0};
     std::atomic<int> failedSelection {-1};
     std::array<Voice,slots> voices;

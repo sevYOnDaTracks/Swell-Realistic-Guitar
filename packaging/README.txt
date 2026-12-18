@@ -1,4 +1,4 @@
-Swell Realistic Guitar 1.1.0
+Swell Realistic Guitar 1.1.1
 ============================
 
 Application autonome et instrument VST3 (macOS 12+ Apple Silicon et Intel, Windows 10/11 64 bits).
@@ -19,7 +19,7 @@ Application autonome et instrument VST3 (macOS 12+ Apple Silicon et Intel, Windo
 
 3. Echantillons
    Les sons ne sont pas inclus. Clique sur l'icone dossier en haut a droite du plugin
-   et choisis le dossier qui contient AG, NG, LP et TC. Le chemin est enregistre.
+   et choisis le dossier qui contient AG, NG, LP et TC. Le dossier est retenu pour tous tes projets.
 
 Swell Audio - swell-audio.fr
 

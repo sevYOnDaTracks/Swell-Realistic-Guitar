@@ -169,5 +169,24 @@ int main(int argc,char** argv) {
     require(p.selection()==7,"recall of model/mode failed");
     p.setLibrary(File("/missing-swell-test-library"));MidiBuffer midi;play(p,midi);require(p.failed.load(),"missing library state not reported");
     std::cout<<"State recall and missing folder passed\n";
+   #if ! JUCE_WINDOWS
+    {   // A customer picks the unzipped folder once: every new instance (new project) must find it again,
+        // and an old project pointing to a folder that is not on this computer must not lose it.
+        auto home=File::getSpecialLocation(File::tempDirectory).getChildFile("swell-rg-home");
+        home.deleteRecursively();
+        auto unzipped=home.getChildFile("Elsewhere").getChildFile("Swell-Realistic-Guitar-Library");
+        auto bankDir=unzipped.getChildFile("Swell Guitar");
+        for(auto m:{"AG","NG","LP","TC"})bankDir.getChildFile(m).createDirectory();
+        setenv("HOME",home.getFullPathName().toRawUTF8(),1);
+        {Processor first;first.setLibrary(unzipped);require(first.getLibrary()==bankDir.getFullPathName(),"unzipped folder not resolved to the bank");}
+        Processor next;require(next.getLibrary()==bankDir.getFullPathName(),"bank folder not remembered by a new instance");
+        auto tree=next.params.copyState();tree.setProperty("library","/Volumes/Old Disk/Swell Guitar",nullptr);
+        MemoryBlock old;if(auto xml=tree.createXml())next.copyXmlToBinary(*xml,old);
+        next.setStateInformation(old.getData(),(int)old.getSize());
+        require(next.getLibrary()==bankDir.getFullPathName(),"project with a missing folder replaced the remembered bank");
+        home.deleteRecursively();
+        std::cout<<"Library folder remembered across instances passed\n";
+    }
+   #endif
  }catch(const std::exception& e){std::cerr<<e.what()<<std::endl;return 1;}
 }

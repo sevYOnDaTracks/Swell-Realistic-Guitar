@@ -8,7 +8,7 @@ Unicode true
 !error "Set OUTPUT to the installer file"
 !endif
 !define PRODUCT "Swell Realistic guitar"
-!define VERSION "1.1.0"
+!define VERSION "1.1.1"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SwellRealisticGuitar"
 Icon "..\Assets\guitar-icon.ico"
 Name "Swell Realistic Guitar ${VERSION}"

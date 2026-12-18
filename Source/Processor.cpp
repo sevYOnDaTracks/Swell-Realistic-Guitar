@@ -31,15 +31,68 @@ AudioProcessorValueTreeState::ParameterLayout Processor::layout() {
     p.add(std::make_unique<AudioParameterBool>(ID{"handNoise",1},swell::tr("Hand noises","Bruits de main","Ruidos de mano"),true));
     return p;
 }
+// The samples folder is remembered for every new instance, not only inside the host project:
+// a file in the user's settings folder keeps the last folder that held the bank.
+static File librarySettings(){
+   #if JUCE_MAC
+    auto base=File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Application Support");
+   #else
+    auto base=File::getSpecialLocation(File::userApplicationDataDirectory);
+   #endif
+    return base.getChildFile("Swell Audio").getChildFile("Realistic Guitar").getChildFile("library.txt");
+}
+static bool looksLikeBank(const File& d){
+    if(!d.isDirectory())return false;
+    for(auto& m:models)if(d.getChildFile(m).isDirectory())return true;
+    return false;
+}
+// The user may pick the folder the ZIP was unpacked into, or the one above: look two levels down.
+static File resolveBank(const File& chosen){
+    if(looksLikeBank(chosen) || !chosen.isDirectory())return chosen;
+    for(auto& a:chosen.findChildFiles(File::findDirectories,false)){
+        if(looksLikeBank(a))return a;
+        for(auto& b:a.findChildFiles(File::findDirectories,false))if(looksLikeBank(b))return b;
+    }
+    return chosen;
+}
+static File findBank(){
+    auto saved=librarySettings().loadFileAsString().trim();
+    if(File::isAbsolutePath(saved) && looksLikeBank(File(saved)))return File(saved);
+    const auto home=File::getSpecialLocation(File::userHomeDirectory);
+    const auto music=File::getSpecialLocation(File::userMusicDirectory);
+    const auto docs=File::getSpecialLocation(File::userDocumentsDirectory);
+   #if JUCE_WINDOWS
+    const auto shared=File::getSpecialLocation(File::commonDocumentsDirectory).getChildFile("Swell Audio");
+   #else
+    const File shared("/Users/Shared/Swell Audio");
+   #endif
+    const File places[]{
+        shared.getChildFile("Realistic Guitar"),shared.getChildFile("Swell Guitar"),
+        music.getChildFile("Swell Audio").getChildFile("Swell Guitar"),music.getChildFile("Swell Guitar"),
+        docs.getChildFile("Swell Audio").getChildFile("Swell Guitar"),docs.getChildFile("Swell Guitar"),
+        home.getChildFile("Downloads").getChildFile("Swell Guitar"),
+        home.getChildFile("Downloads").getChildFile("Swell-Realistic-Guitar-Library"),
+        home.getChildFile("Desktop").getChildFile("Swell Guitar"),
+        home.getChildFile("Desktop").getChildFile("Swell-Realistic-Guitar-Library"),
+        File("/Volumes/SSD/Swell Guitar"),
+    };
+    for(auto& p:places){auto b=resolveBank(p);if(looksLikeBank(b))return b;}
+    // A remembered folder on a disk that is not plugged in yet: keep it, the folder button changes it.
+    return File::isAbsolutePath(saved)?File(saved):File("/Volumes/SSD/Swell Guitar");
+}
 Processor::Processor():AudioProcessor(BusesProperties().withOutput("Output",AudioChannelSet::stereo(),true)),
     Thread("Swell guitar library"),params(*this,nullptr,"SwellRealisticGuitar",layout()) {
-    bends.fill(1); for(auto& f:frets) f.store(-1); startThread();
+    bends.fill(1); for(auto& f:frets) f.store(-1);
+    root=findBank().getFullPathName();
+    startThread();
 }
 Processor::~Processor(){signalThreadShouldExit();notify();stopThread(-1);bank.reset();}
 int Processor::selection() const noexcept {return (int)param("model")*2+(int)param("mode");}
 String Processor::getLibrary() const {const ScopedLock l(pathLock);return root;}
-void Processor::setLibrary(const File& f) {
+void Processor::setLibrary(const File& chosen) {
+    auto f=resolveBank(chosen);
     {const ScopedLock l(pathLock);root=f.getFullPathName();}
+    if(looksLikeBank(f)){auto s=librarySettings();s.getParentDirectory().createDirectory();s.replaceWithText(f.getFullPathName());}
     pathRevision.fetch_add(1); notify();
 }
 void Processor::run() {
@@ -418,7 +471,12 @@ void Processor::getStateInformation(MemoryBlock& data){
 void Processor::setStateInformation(const void* data,int bytes){
     if(auto xml=getXmlFromBinary(data,bytes))if(xml->hasTagName(params.state.getType())){
         auto tree=ValueTree::fromXml(*xml);auto path=tree.getProperty("library",getLibrary()).toString();
-        params.replaceState(tree);if(File::isAbsolutePath(path) && path!=getLibrary())setLibrary(File(path));notify();
+        params.replaceState(tree);
+        // A project made on another computer, or saved before the folder was chosen, can point to a missing
+        // folder: keep the bank already found rather than replace it with a path that does not exist here.
+        if(File::isAbsolutePath(path) && path!=getLibrary() && (looksLikeBank(File(path)) || !looksLikeBank(File(getLibrary()))))
+            setLibrary(File(path));
+        notify();
     }
 }
 }

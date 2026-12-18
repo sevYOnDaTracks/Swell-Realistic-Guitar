@@ -4,7 +4,7 @@ Instrument VST3 stéréo réalisé avec JUCE 8.0.4. La version macOS fournie est
 
 ## Jouer
 
-Brancher le SSD et ouvrir **Swell Realistic guitar** sur une piste instrument. Le lecteur ouvre les exports WAV de `/Volumes/SSD/Swell Guitar`. Si le disque a changé de nom, le bouton de dossier en haut à droite permet de choisir le répertoire contenant **AG**, **NG**, **LP** et **TC**. Le chemin et les réglages sont enregistrés dans le projet de l’hôte.
+Brancher le SSD et ouvrir **Swell Realistic guitar** sur une piste instrument. Le lecteur ouvre les exports WAV de `/Volumes/SSD/Swell Guitar`. Si le disque a changé de nom, le bouton de dossier en haut à droite permet de choisir le répertoire contenant **AG**, **NG**, **LP** et **TC**. Le dossier choisi est retenu pour toutes les nouvelles instances (fichier `library.txt` dans `Application Support/Swell Audio/Realistic Guitar`, ou `%APPDATA%\Swell Audio\Realistic Guitar` sous Windows) ; sans choix, le plugin cherche « Swell Guitar » dans /Users/Shared/Swell Audio, Musique, Documents, Téléchargements et Bureau. Les réglages sont enregistrés dans le projet de l’hôte.
 
 La bibliothèque de gauche sélectionne la guitare. En mode Strum, jouer les notes d’un accord ensemble. Le sens et l’espacement règlent le coup de médiator. Le clavier de la façade permet d’écouter les sons à la souris. L’icône de clavier en haut à droite alterne clavier et manche.
 

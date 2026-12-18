@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 # Windows: static Visual C++ runtime (no VCRUNTIME140.dll dependency) for every target and dependency.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-project(SwellRealisticGuitar VERSION 1.1.0 LANGUAGES C CXX)
+project(SwellRealisticGuitar VERSION 1.1.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(JUCE_DIR "" CACHE PATH "JUCE source directory")
